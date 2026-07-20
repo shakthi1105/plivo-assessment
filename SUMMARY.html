@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>End-of-Turn Detection — Submission Summary</title>
+<style>
+body{font-family:Arial,sans-serif;max-width:980px;margin:40px auto;padding:0 20px;line-height:1.55;color:#1f2937}
+h1,h2{color:#111827} code,pre{background:#f3f4f6;border-radius:6px} code{padding:2px 5px}
+pre{padding:14px;overflow:auto}.box{border:1px solid #d1d5db;border-radius:10px;padding:18px;margin:16px 0}
+.warn{background:#fff7ed;border-color:#fdba74}.good{background:#f0fdf4;border-color:#86efac}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #d1d5db;padding:8px;text-align:left}
+</style>
+</head>
+<body>
+<h1>Causal End-of-Turn Detection</h1>
+<p>CPU-only supervised ranking solution for English and Hindi voice-agent pauses, with no pretrained models.</p>
+
+<div class="box warn">
+<strong>Run-specific fields:</strong> Replace bracketed values after running <code>diagnose.py</code> and <code>selfscore.py</code> with the official scorer.
+</div>
+
+<h2>1. Metric diagnosis</h2>
+<p>The official scorer sweeps both decision threshold and response delay. Therefore probability calibration is unnecessary; only the ordering of scores matters. A hold pause is chargeable only when its duration exceeds the operating delay. Holds shorter than the delay are free false positives because speech resumes before the agent fires. In contrast, a missed EOT incurs the full 1.6-second timeout, so turn-end recall is normally the dominant term.</p>
+<table>
+<tr><th>Language</th><th>Oracle score</th><th>Selected delay</th><th>Turns containing long holds</th></tr>
+<tr><td>English</td><td>[fill]</td><td>[fill]</td><td>[fill]</td></tr>
+<tr><td>Hindi</td><td>[fill]</td><td>[fill]</td><td>[fill]</td></tr>
+</table>
+
+<h2>2. Causality</h2>
+<p>The shared feature extractor uses only <code>audio[0:pause_start]</code> for the current candidate. It never uses current <code>pause_end</code>, current duration, <code>pause_index</code>, or the number of pauses in the turn. Earlier pause durations and end-times are used only after those pauses have closed.</p>
+
+<h2>3. Features</h2>
+<ul>
+<li>Energy final level, decay, slope, and fade-out duration.</li>
+<li>F0 from <code>librosa.pyin</code>: final level, terminal slope, and position within the turn's own pitch range.</li>
+<li>Whole-prefix normalization using mean/std of energy and F0 over the complete turn observed so far.</li>
+<li>Multi-scale 0.4, 0.8, and 1.6-second windows plus cross-scale deltas.</li>
+<li>Causal context: elapsed turn time and statistics of earlier closed pauses.</li>
+</ul>
+
+<h2>4. Validation</h2>
+<p>Rows are split by <code>turn_id</code>, never within a turn. Five folds are repeated over three shuffled group assignments. Every configuration is selected with the official scorer on out-of-fold predictions. AUC is not used for model selection because it weights all holds equally while the task metric charges only long holds at a given delay.</p>
+
+<h2>5. Models</h2>
+<p>Per-language logistic regression, shallow HistGradientBoosting, and RandomForest models are trained. Their prediction ranks are averaged. Joint-language training is tested but retained only if it improves repeated OOF official scores.</p>
+
+<h2>6. Results</h2>
+<table>
+<tr><th>Model</th><th>English OOF</th><th>Hindi OOF</th></tr>
+<tr><td>Logistic regression</td><td>[fill]</td><td>[fill]</td></tr>
+<tr><td>HistGradientBoosting</td><td>[fill]</td><td>[fill]</td></tr>
+<tr><td>RandomForest</td><td>[fill]</td><td>[fill]</td></tr>
+<tr><td>Rank-average ensemble</td><td>[fill]</td><td>[fill]</td></tr>
+</table>
+
+<h2>7. Reproduction</h2>
+<pre>python diagnose.py --data_dir eot_data --score_py score.py
+python selfscore.py --data_dir eot_data --score_py score.py
+python train.py --data_dir eot_data --model_out models/model_bundle.pkl
+python predict.py --data_dir &lt;unseen_folder&gt; --out predictions.csv</pre>
+
+<div class="box good">
+The final repository must include the trained <code>models/model_bundle.pkl</code> and the generated <code>predictions.csv</code>. Both require the actual assessment data; they cannot be truthfully generated without it.
+</div>
+</body>
+</html>
